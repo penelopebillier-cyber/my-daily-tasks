@@ -1,0 +1,323 @@
+% !TEX program = xelatex
+% Term Project Final Report - My Daily Tasks (compile with XeLaTeX)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifXeTeX\else
+  \errmessage{Compile this file with XeLaTeX. On Overleaf, set the compiler of the project to XeLaTeX}
+  \csname @@end\endcsname
+\fi
+
+\usepackage{kotex}                 % Korean text support (Contents, Figure and Table stay in English)
+\IfFontExistsTF{Noto Serif CJK KR}{%
+  \setmainhangulfont{Noto Serif CJK KR}
+  \setsanshangulfont{Noto Sans CJK KR}
+  \setmonohangulfont{Noto Sans CJK KR}
+}{}
+
+\usepackage[margin=25mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{fvextra}
+\usepackage[hidelinks]{hyperref}
+
+\fvset{frame=single, framesep=2mm, fontsize=\small, breaklines=true}
+\setcounter{tocdepth}{1}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title{Term Project Final Report\\[6pt]\large My Daily Tasks: a task manager built with Flask and SQLite}
+\author{Individual project \quad (ID: pbillier13)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+% =====================================================================
+\section{Overview}
+
+\subsection{Topic and Purpose}
+My Daily Tasks is a small web application for organising daily tasks. Many people, especially students, forget tasks or miss deadlines when everything is in their head or on loose papers. The application keeps all tasks in one list, with a category, a due date and a status (Pending or Completed). It runs in a web browser, so nothing has to be installed. The application is hosted on the school server.
+
+\subsection{Main Features}
+\begin{itemize}
+  \item Add a task with a title, a category and a due date.
+  \item View all tasks in one list, newest first, with their status.
+  \item Mark a task as completed, or delete a task.
+  \item Reject invalid input (a task without a title or a due date) and protect the database from SQL injection.
+\end{itemize}
+
+\subsection{Runtime Environment}
+\begin{center}
+\begin{tabularx}{\linewidth}{l Y}
+\toprule
+Item & Details \\
+\midrule
+DBMS & SQLite 3.45.1 (built into Python; the project does not use PostgreSQL) \\
+Language and version & Python 3.12 (3.10 or newer works) \\
+Frameworks and libraries & Flask 3.1.3, the standard \texttt{sqlite3} module \\
+Where it runs & School server 203.252.136.17, port 60001 (also works on a personal computer) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Requirements and User Scenarios}
+
+\subsection{Requirements}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{l Y l}
+\toprule
+ID & Requirement & Related feature \\
+\midrule
+REQ-01 & The user can add a task with a title, a category and a due date. & FEAT-01 \\
+REQ-02 & The user can see all tasks, newest first, with their status. & FEAT-02 \\
+REQ-03 & The user can mark a task as completed. & FEAT-03 \\
+REQ-04 & The user can delete a task. & FEAT-04 \\
+REQ-05 & The system rejects a task without a title or a due date. & FEAT-05 \\
+REQ-06 & The system resists SQL injection and script injection. & FEAT-05 \\
+REQ-07 & Tasks are saved permanently in the database. & FEAT-06 \\
+REQ-08 & The data stays consistent with simultaneous users and interrupted operations. & FEAT-06 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent FEAT-01 Add a task, FEAT-02 View tasks, FEAT-03 Complete a task, FEAT-04 Delete a task, FEAT-05 Input checking and security, FEAT-06 Data safety.
+
+\subsection{User Scenarios}
+
+\paragraph{Scenario 1: planning the day.}
+A student opens the website in the morning. She types ``Finish Python project'' as the title, ``University'' as the category and chooses 2026-12-05 as the due date, then clicks \emph{Add Task}. The task appears at the top of the list with the status Pending. In the evening she clicks \emph{Complete}, and the status changes to Completed. A week later she clicks \emph{Delete} to remove tasks she no longer needs.
+
+\paragraph{Scenario 2 (exception case): invalid input.}
+A user clicks \emph{Add Task} without writing a title, or sends a request without a due date. The browser blocks the form, and if the request is sent directly to the server, the server answers with the error \texttt{400 Invalid input} and saves nothing. In a second exception case, a user types SQL code or a \texttt{<script>} tag as a title. The text is stored as plain data and shown as plain text, so the database and the page are not damaged.
+
+\subsection{UML Diagrams}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{usecase.png}
+  \caption{Use case diagram}
+  \label{fig:usecase}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{sequence.png}
+  \caption{Sequence diagram of the ``Add a task'' scenario, with the valid and the invalid case}
+  \label{fig:sequence}
+\end{figure}
+
+% =====================================================================
+\section{Database Design}
+
+\subsection{ERD}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{erd.pdf}
+  \caption{ERD: the application needs one entity, \texttt{tasks}}
+  \label{fig:erd}
+\end{figure}
+
+\subsection{Tables}
+
+\begin{table}[htbp]
+\centering
+\caption{The tasks table}
+\begin{tabularx}{\linewidth}{l l Y Y}
+\toprule
+Column & Type & Constraints & Description \\
+\midrule
+id & INTEGER & PK, AUTOINCREMENT & Task number \\
+title & TEXT & NOT NULL & Name of the task \\
+category & TEXT & NULL allowed & Free label, for example University \\
+due\_date & TEXT & NULL allowed in the table; required by the application & Deadline, written as YYYY-MM-DD \\
+completed & INTEGER & NOT NULL, DEFAULT 0, CHECK (completed IN (0, 1)) & 0 = pending, 1 = completed \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent SQLite has no DATE type, so the date is stored as text in the ISO format, which is sorted correctly by date.
+
+\subsection{Normalization}
+The table is in first normal form because every column holds one atomic value. It is in second normal form because the primary key is a single column (\texttt{id}), so no column can depend on only a part of the key. It is in third normal form because every non-key column describes the task itself and depends only on \texttt{id}. In particular, \texttt{category} is only a label: no other column depends on it, so there is no transitive dependency. A separate category table is therefore not required. It would become useful if categories had their own data (for example a colour).
+
+\subsection{Integrity Constraints}
+The primary key makes each task unique. NOT NULL on \texttt{title} prevents tasks without a name. The CHECK constraint keeps \texttt{completed} equal to 0 or 1. There is no foreign key because there is only one table. This is the table definition from \texttt{sql/schema.sql}:
+
+\begin{Verbatim}
+CREATE TABLE IF NOT EXISTS tasks (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    title     TEXT    NOT NULL,
+    category  TEXT,
+    due_date  TEXT,
+    completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1))
+);
+\end{Verbatim}
+
+% =====================================================================
+\section{Queries and Indexes}
+
+\subsection{Feature--Function--Query Mapping}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{l l l Y}
+\toprule
+Feature & Function & Query & Description \\
+\midrule
+FEAT-01 & FUNC-01 \texttt{add()} & QRY-01 & Insert a new task \\
+FEAT-02 & FUNC-02 \texttt{home()} & QRY-02 & Read all tasks, newest first \\
+FEAT-03 & FUNC-03 \texttt{complete()} & QRY-03 & Set a task as completed \\
+FEAT-04 & FUNC-04 \texttt{delete()} & QRY-04 & Delete a task \\
+FEAT-05 & FUNC-01 \texttt{add()} & --- & The input is checked before any query is run \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Key Queries}
+
+\begin{Verbatim}
+-- QRY-01: add a task (values are sent as parameters)
+INSERT INTO tasks (title, category, due_date) VALUES (?, ?, ?);
+
+-- QRY-02: list the tasks, newest first
+SELECT * FROM tasks ORDER BY id DESC;
+
+-- QRY-03: mark a task as completed
+UPDATE tasks SET completed = 1 WHERE id = ?;
+
+-- QRY-04: delete a task
+DELETE FROM tasks WHERE id = ?;
+\end{Verbatim}
+
+\subsection{Indexes and Execution Plans}
+The web page reads the whole list with QRY-02. SQLite walks the primary key from the end, so it needs no sort and no extra index (the plan is \texttt{SCAN tasks}). Two extra indexes are defined in \texttt{schema.sql} for queries that look at a part of the list: \texttt{idx\_tasks\_completed} for the filter by status, and \texttt{idx\_tasks\_due\_date} for the tasks of a given period. These filters exist in the Python console version of the project and are planned for the web page.
+
+To measure the effect, I created a test database with 50\,000 random tasks (90\% completed) and ran \texttt{EXPLAIN QUERY PLAN} before and after creating the indexes. Times are the average of 50 runs on the machine used to write this report.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.6cm} Y Y}
+\toprule
+Query & Plan before the index & Plan after the index \\
+\midrule
+\texttt{WHERE due\_date BETWEEN '2026-12-01' AND '2026-12-07'} & SCAN tasks (2.07 ms) & SEARCH tasks USING INDEX idx\_\allowbreak tasks\_\allowbreak due\_\allowbreak date (0.62 ms) \\
+\texttt{WHERE completed = 0} & SCAN tasks (3.88 ms) & SEARCH tasks USING INDEX idx\_\allowbreak tasks\_\allowbreak completed (3.44 ms) \\
+\bottomrule
+\end{tabularx}
+\caption{EXPLAIN QUERY PLAN results on 50\,000 rows}
+\end{table}
+
+The index on the due date makes the query about three times faster. The index on \texttt{completed} helps only a little, because only two values exist and 10\% of the rows still have to be read. It is more useful when few tasks are pending.
+
+\subsection{SQL Injection Prevention}
+All queries use parameter binding: the SQL text contains only \texttt{?} marks, and the values are sent separately, so the database never reads user text as SQL code. This is the code of the \texttt{add()} function:
+
+\begin{Verbatim}
+db.execute(
+    "INSERT INTO tasks (title, category, due_date) VALUES (?, ?, ?)",
+    (title, category, due_date),
+)
+\end{Verbatim}
+
+The task identifier in the \texttt{/complete} and \texttt{/delete} routes is declared as \texttt{<int:task\_id>}, so Flask refuses anything that is not a number. The page is generated by Jinja2 with automatic escaping, so a \texttt{<script>} tag in a title is shown as text (TEST-06).
+
+% =====================================================================
+\section{Transactions and Concurrency}
+
+\subsection{Transaction Scope}
+Each user action (add, complete, delete) is one transaction made of one SQL statement, which is committed immediately with \texttt{commit()}. The application does not need a larger transaction because no action changes two rows or two tables. The example below, from \texttt{src/demo\_db.py}, shows what happens when an operation with two steps is stopped before the commit:
+
+\begin{Verbatim}
+conn.execute("INSERT INTO tasks (...) VALUES (?, ?, ?)", (...))   -- step 1
+conn.execute("INSERT INTO tasks (...) VALUES (?, ?, ?)", (...))   -- step 2
+raise RuntimeError("simulated interruption before COMMIT")
+conn.rollback()      # both steps are cancelled
+\end{Verbatim}
+
+\subsection{Isolation Level}
+SQLite runs every transaction in the SERIALIZABLE isolation level, and this cannot be lowered like in PostgreSQL. Only one transaction can write at a given time, so the result is the same as if the transactions ran one after the other. This is the safest level, and for a small application the waiting time is not noticeable.
+
+\subsection{Preventing Lost Updates}
+A lost update happens when two users read a value, change it and write it back, and one change overwrites the other. This cannot happen here for two reasons. First, the writes do not depend on a value read before: \texttt{UPDATE tasks SET completed = 1 WHERE id = ?} sets a fixed value in one statement. Second, SQLite lets only one writer work at a time. If the application later adds a counter or a list order, the change should be written as one statement, such as \texttt{SET position = position + 1}.
+
+\subsection{Deadlock Handling}
+A deadlock needs two transactions that each wait for a lock held by the other. SQLite locks the whole database file for a writer, and each action holds only this one lock, so a circular wait is impossible. A second writer waits until the first one has committed. If it waits longer than the timeout (5 seconds by default, 30 seconds in the demo), SQLite raises the error ``database is locked''. In this case the user can try again.
+
+\subsection{Rollback on Failure}
+Changes are saved only by \texttt{commit()}. If an error or an interruption happens before it, the changes are cancelled with \texttt{rollback()}, or automatically when the connection is closed without a commit. Either way the database keeps its previous state (TEST-09).
+
+% =====================================================================
+\section{Test Results}
+
+\subsection{Test Specifications and Results}
+The tests are in \texttt{src/test\_app.py}. They use a temporary database and the Flask test client, and print the actual result of each test. The table below is the output of this script.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{l l Y Y Y c}
+\toprule
+ID & Req. & Input & Expected result & Actual result & Pass \\
+\midrule
+TEST-01 & REQ-01 & POST /add with a title, a category and a due date & Task saved; redirect to the list & HTTP 302 (redirect); rows 3 -> 4 & Yes \\
+TEST-02 & REQ-02 & GET / with two tasks in the database & All tasks shown, newest first & HTTP 200; the newest task is listed first & Yes \\
+TEST-03 & REQ-03 & POST /complete/id & completed = 1; status shown as Completed & completed = 1 in the database; status shown as Completed & Yes \\
+TEST-04 & REQ-04 & POST /delete/id & The row is removed & row removed; rows 5 -> 4 & Yes \\
+TEST-05 & REQ-05 & Empty title, or missing due date & HTTP 400; nothing saved & HTTP 400 and 400; nothing inserted (rows still 4) & Yes \\
+TEST-06 & REQ-06 & Title x'); DROP TABLE tasks;-- and a <script> tag & Saved as plain text; table intact; script escaped & table still exists; text saved as plain data; <script> shown escaped & Yes \\
+TEST-07 & REQ-07 & Open a new connection to the database & Saved tasks are still there & after a new connection, 6 rows are still in the database & Yes \\
+TEST-08 & REQ-08 & 2 users add 100 tasks each at the same time & 200 rows added; no error & 2 users x 100 inserts at the same time: rows 6 -> 206; errors: none & Yes \\
+TEST-09 & REQ-08 & Operation stopped before COMMIT & Database returns to its previous state & rows 6 -> 8 inside the transaction -> 6 after ROLLBACK & Yes \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Results of the Demo Situations}
+
+\paragraph{Normal run and result verification}
+A task is added, completed and deleted in the browser (TEST-01 to TEST-04). After each action the list changes, and the content of the database can be checked with \texttt{SELECT * FROM tasks;} in the \texttt{sqlite3} program.
+
+\paragraph{Concurrent transactions}
+Two users add 100 tasks each at the same time, using two threads and two database connections (\texttt{python3 src/demo\_db.py concurrent}). All 200 tasks were saved and no error occurred:
+
+\begin{Verbatim}
+Tasks before: 0
+Tasks after 2 users added 100 tasks each at the same time: 200
+Errors: none
+OK
+\end{Verbatim}
+
+\paragraph{Invalid input}
+A task without a title or without a due date is refused with the error 400, and the number of rows does not change (TEST-05). SQL code and a \texttt{<script>} tag are stored as plain text (TEST-06).
+
+\paragraph{Interruption during execution (rollback)}
+A two-step operation is stopped before the commit (\texttt{python3 src/demo\_db.py rollback}). Inside the transaction, two new rows exist; after the rollback, the database is back to its previous state:
+
+\begin{Verbatim}
+Tasks before: 0
+Tasks inside the unfinished transaction: 2
+Tasks after the interruption and ROLLBACK: 0
+OK
+\end{Verbatim}
+
+% =====================================================================
+\section{Conclusion}
+The project reaches its goal: a working task manager that is online on the school server, with a database, input checks and protection against SQL injection. The main limitations are the following. The application has only one table and no user accounts, so everybody who has the address sees and changes the same tasks. The filter by status and the statistics exist in the Python console version but not yet on the web page. The database is SQLite and not PostgreSQL, so the isolation level cannot be chosen and no multi-statement transaction is needed. The Flask development server is used instead of a production server, and the forms have no protection against cross-site request forgery.
+
+Possible improvements are user accounts (one list per user), the filter and statistics on the web page, an edit button, reminders for tasks close to their deadline, a production server such as Gunicorn, and a move to PostgreSQL if several users work at the same time.
+
+% =====================================================================
+\appendix
+\section{Repository and Demo Video}
+\begin{itemize}
+  \item Repository: \url{https://github.com/YOUR_GITHUB_ID/my-daily-tasks}
+  \item Demo video: \url{https://drive.google.com/file/d/1AHWW-dyciqhDNXgyarBZHLMuIOpbDHcg/view?usp=sharing}
+\end{itemize}
+
+\end{document}
