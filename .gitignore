@@ -1,0 +1,12 @@
+# Virtual environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Secrets and local files
+.env
+
+# Local database and logs
+*.db
+flask.log
